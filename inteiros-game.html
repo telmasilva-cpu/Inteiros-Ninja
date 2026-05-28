@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Inteiro Ninja – 7º Ano | BNCC EF07MA02</title>
+<meta name="description" content="Jogo educativo de operações com números inteiros para o 7º Ano. BNCC EF07MA02."/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a0f;font-family:'DM Sans',sans-serif;overflow-x:hidden}
+#root{min-height:100vh}
+input::placeholder{color:#444}
+button:active{transform:scale(0.96)}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:#111}
+::-webkit-scrollbar-thumb{background:#333;border-radius:2px}
+
+/* Partículas de fundo */
+.bg-particles{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;overflow:hidden}
+.particle{position:absolute;border-radius:50%;animation:float linear infinite;opacity:0.15}
+@keyframes float{0%{transform:translateY(100vh) rotate(0deg);opacity:0}10%{opacity:.15}90%{opacity:.1}100%{transform:translateY(-10vh) rotate(720deg);opacity:0}}
+
+/* Animações */
+@keyframes slideUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pop{0%{transform:scale(0.8);opacity:0}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(6px)}}
+@keyframes glow{0%,100%{box-shadow:0 0 20px rgba(99,255,180,0.3)}50%{box-shadow:0 0 40px rgba(99,255,180,0.6)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.6}}
+@keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
+
+.slide-up{animation:slideUp 0.4s ease forwards}
+.pop{animation:pop 0.35s ease forwards}
+.shake{animation:shake 0.4s ease}
+.glow-green{animation:glow 2s ease infinite}
+</style>
+</head>
+<body>
+<div class="bg-particles" id="particles"></div>
+<div id="root"></div>
+
+<script>
+// Gera partículas decorativas
+const pc = document.getElementById('particles');
+for(let i=0;i<18;i++){
+  const p=document.createElement('div');
+  p.className='particle';
+  const size=Math.random()*6+2;
+  const colors=['#63ffb4','#ff6363','#6363ff','#ffde63','#ff63de'];
+  p.style.cssText=`width:${size}px;height:${size}px;left:${Math.random()*100}%;background:${colors[Math.floor(Math.random()*colors.length)]};animation-duration:${Math.random()*12+8}s;animation-delay:${Math.random()*8}s`;
+  pc.appendChild(p);
+}
+</script>
+
+<script type="text/babel">
+const{useState,useEffect,useCallback,useRef}=React;
+
+// ── BNCC 7º ANO ──────────────────────────────────────────────
+const BNCC={
+  codigo:"EF07MA02",
+  habilidade:"Resolver e elaborar problemas que envolvam as quatro operações (adição, subtração, multiplicação e divisão) com números inteiros, incluindo situações-problema com números negativos, utilizando estratégias pessoais ou convencionais.",
+  objeto:"Números inteiros: operações (adição, subtração, multiplicação e divisão) e suas propriedades",
+  campo:"Números",
+  unidade:"Números",
+  ano:"7º Ano – Ensino Fundamental (Anos Finais)",
+};
+
+const CREDITS={
+  nome:"Telma Antonia Alves da Silva",
+  curso:"Licenciatura em Matemática – EaD",
+  disciplina:"Estágio Supervisionado II",
+  orientador:"Prof. Orientador: Bruno Coelho",
+  regente:"Prof. Regente: Isabelle",
+  nivel:"Ensino Fundamental – Anos Finais | 7º Ano",
+};
+
+const LEVELS=[
+  {name:"Fácil",   range:10, timeLimit:35, points:10, label:"Números de -10 a 10"},
+  {name:"Médio",   range:20, timeLimit:28, points:20, label:"Números de -20 a 20"},
+  {name:"Difícil", range:50, timeLimit:22, points:30, label:"Números de -50 a 50"},
+];
+
+const OPS=[
+  {symbol:"+", label:"Adição",        color:"#63ffb4", dark:"#00c97a", emoji:"➕"},
+  {symbol:"-", label:"Subtração",     color:"#ffd663", dark:"#e6b800", emoji:"➖"},
+  {symbol:"×", label:"Multiplicação", color:"#63b8ff", dark:"#0090e6", emoji:"✖️"},
+  {symbol:"÷", label:"Divisão",       color:"#ff63de", dark:"#cc00b3", emoji:"➗"},
+];
+
+// 20 problemas contextualizados com inteiros (negativos e positivos)
+const PROBLEMS=[
+  // ADIÇÃO
+  {op:"+",emoji:"🌡️",text:(a,b,r)=>`A temperatura de uma cidade era de ${a}°C. Ela subiu ${Math.abs(b)}°C. Qual é a temperatura agora?`},
+  {op:"+",emoji:"💳",text:(a,b,r)=>`João tinha R$${Math.abs(a)} de dívida (${a}) e recebeu R$${Math.abs(b)}. Qual é o saldo agora?`},
+  {op:"+",emoji:"⛰️",text:(a,b,r)=>`Um alpinista está a ${a} metros ${a<0?"abaixo":"acima"} do nível do mar e sobe ${Math.abs(b)} metros. Em que altitude está agora?`},
+  {op:"+",emoji:"🏦",text:(a,b,r)=>`Uma conta bancária tinha saldo de ${a} reais. Foi depositado ${Math.abs(b)} reais. Qual o novo saldo?`},
+  {op:"+",emoji:"🎮",text:(a,b,r)=>`Um jogador tinha ${a} pontos. Ganhou mais ${Math.abs(b)} pontos. Quantos pontos tem agora?`},
+  // SUBTRAÇÃO
+  {op:"-",emoji:"🌡️",text:(a,b,r)=>`A temperatura era ${a}°C e caiu ${Math.abs(b)}°C. Qual é a temperatura agora?`},
+  {op:"-",emoji:"🏊",text:(a,b,r)=>`Um mergulhador está a ${a} metros de profundidade. Desce mais ${Math.abs(b)} metros. A que profundidade está agora?`},
+  {op:"-",emoji:"💰",text:(a,b,r)=>`Paulo tinha R$${Math.abs(a)} e gastou R$${Math.abs(b)}. Qual o saldo final?`},
+  {op:"-",emoji:"📉",text:(a,b,r)=>`A temperatura de uma geladeira era ${a}°C. Diminuiu ${Math.abs(b)}°C. Qual a nova temperatura?`},
+  {op:"-",emoji:"🎯",text:(a,b,r)=>`Um time tinha ${a} pontos e perdeu ${Math.abs(b)} pontos por faltas. Quantos pontos ficaram?`},
+  // MULTIPLICAÇÃO
+  {op:"×",emoji:"❄️",text:(a,b,r)=>`A temperatura cai ${Math.abs(a)}°C por hora. Após ${Math.abs(b)} horas, qual a variação total de temperatura?`},
+  {op:"×",emoji:"🏗️",text:(a,b,r)=>`Um elevador desce ${Math.abs(a)} andares por minuto. Em ${Math.abs(b)} minutos, qual é a variação de andares?`},
+  {op:"×",emoji:"💸",text:(a,b,r)=>`Uma empresa registra prejuízo de R$${Math.abs(a)} por dia. Em ${Math.abs(b)} dias, qual é o prejuízo total?`},
+  {op:"×",emoji:"🌊",text:(a,b,r)=>`Um submarino desce ${Math.abs(a)} metros por minuto. Em ${Math.abs(b)} minutos, qual é a variação de profundidade?`},
+  // DIVISÃO
+  {op:"÷",emoji:"🏔️",text:(a,b,r)=>`Uma temperatura variou ${a}°C em ${Math.abs(b)} horas igualmente. Qual foi a variação por hora?`},
+  {op:"÷",emoji:"📊",text:(a,b,r)=>`Uma empresa teve prejuízo de R$${Math.abs(a)} dividido igualmente em ${Math.abs(b)} meses. Qual foi o prejuízo mensal?`},
+  {op:"÷",emoji:"🚗",text:(a,b,r)=>`Um carro desceu ${Math.abs(a)} metros em ${Math.abs(b)} segundos uniformemente. Qual a variação por segundo?`},
+  {op:"÷",emoji:"🎲",text:(a,b,r)=>`Um jogador perdeu ${Math.abs(a)} pontos em ${Math.abs(b)} rodadas iguais. Quantos pontos perdeu por rodada?`},
+];
+
+function ri(min,max){return Math.floor(Math.random()*(max-min+1))+min;}
+function calcAns(a,b,op){
+  if(op==="+")return a+b;
+  if(op==="-")return a-b;
+  if(op==="×")return a*b;
+  return a/b;
+}
+
+function genIntegers(level,op){
+  const r=LEVELS[level].range;
+  let a,b,tries=0;
+  do{
+    if(op==="÷"){
+      // Garantir divisão exata
+      b=ri(1,Math.floor(r/2));
+      if(Math.random()<0.5)b=-b;
+      const mult=ri(-Math.floor(r/b),Math.floor(r/b));
+      a=b*mult;
+      if(a===0)a=b*ri(1,3);
+    } else if(op==="-"){
+      a=ri(-r,r);
+      b=ri(-r,r);
+    } else if(op==="×"){
+      a=ri(-Math.floor(r/2),Math.floor(r/2));
+      b=ri(-Math.floor(r/2),Math.floor(r/2));
+      if(a===0)a=ri(1,5);
+      if(b===0)b=ri(1,5);
+    } else {
+      a=ri(-r,r);
+      b=ri(-r,r);
+    }
+    tries++;
+  }while(tries<30&&(
+    (op==="÷"&&(b===0||a%b!==0))||
+    (op==="×"&&Math.abs(a*b)>r*2)
+  ));
+  return{a,b};
+}
+
+function genChoices(correct,range){
+  const ws=[];let att=0;
+  while(ws.length<3&&att<60){
+    att++;
+    const delta=ri(1,Math.max(3,Math.floor(range/3)));
+    const sign=Math.random()<0.5?1:-1;
+    const w=correct+sign*delta;
+    if(w!==correct&&!ws.includes(w))ws.push(w);
+  }
+  return[...ws,correct].sort(()=>Math.random()-0.5);
+}
+
+function genQ(level,op,type){
+  const{a,b}=genIntegers(level,op);
+  const correct=calcAns(a,b,op);
+  const choices=genChoices(correct,LEVELS[level].range);
+  if(type==="problem"){
+    const pool=PROBLEMS.filter(p=>p.op===op);
+    const tmpl=pool[ri(0,pool.length-1)];
+    return{a,b,op,correct,choices,type:"problem",text:tmpl.text(a,b,correct),emoji:tmpl.emoji};
+  }
+  return{a,b,op,correct,choices,type:"calc"};
+}
+
+// ── COMPONENTES ───────────────────────────────────────────────
+function NumDisplay({val,big,color}){
+  const fs=big?32:20;
+  const col=color||(val<0?"#ff8080":val>0?"#80ffb4":"#fff");
+  return(
+    <span style={{fontWeight:900,fontSize:fs,fontFamily:"'Syne',monospace",color:col,
+      textShadow:val<0?`0 0 20px rgba(255,99,99,0.5)`:val>0?`0 0 20px rgba(99,255,180,0.5)`:"none"}}>
+      {val>0&&big?"+"+val:val}
+    </span>
+  );
+}
+
+function Footer(){
+  return(
+    <footer style={{width:"100%",maxWidth:520,marginTop:16,borderTop:"1px solid rgba(255,255,255,0.06)",paddingTop:12,paddingBottom:8,textAlign:"center",position:"relative",zIndex:1}}>
+      <div style={{display:"flex",flexDirection:"column",gap:3,alignItems:"center"}}>
+        <span style={{color:"#63ffb4",fontSize:12,fontWeight:700,fontFamily:"'Syne',sans-serif"}}>👩‍🎓 {CREDITS.nome}</span>
+        <span style={{color:"#444",fontSize:10}}>{CREDITS.curso} &nbsp;·&nbsp; {CREDITS.disciplina}</span>
+        <span style={{color:"#444",fontSize:10}}>{CREDITS.orientador} &nbsp;·&nbsp; {CREDITS.regente}</span>
+        <span style={{color:"#333",fontSize:9}}>{CREDITS.nivel} &nbsp;·&nbsp; BNCC: {BNCC.codigo}</span>
+      </div>
+    </footer>
+  );
+}
+
+// ── LOCAL STORAGE ─────────────────────────────────────────────
+const LS_KEY="inteiroNinja_historico";
+function loadHistorico(){try{return JSON.parse(localStorage.getItem(LS_KEY)||"[]");}catch{return[];}}
+function saveHistorico(h){try{localStorage.setItem(LS_KEY,JSON.stringify(h));}catch{}}
+function clearHistorico(){try{localStorage.removeItem(LS_KEY);}catch{}}
+
+// ── TELA HISTÓRICO ────────────────────────────────────────────
+function TelaHistorico({onBack}){
+  const[historico,setHistorico]=useState(loadHistorico());
+  const[confirmando,setConfirmando]=useState(false);
+  function limpar(){setConfirmando(true);}
+  function confirmarLimpar(){clearHistorico();setHistorico([]);setConfirmando(false);}
+  function cancelarLimpar(){setConfirmando(false);}
+  return(
+    <div style={{minHeight:"100vh",background:"#0a0a0f",fontFamily:"'DM Sans',sans-serif",display:"flex",flexDirection:"column",alignItems:"center",padding:16,position:"relative",zIndex:1}}>
+      <div style={{width:"100%",maxWidth:480}} className="slide-up">
+        <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:18}}>
+          <button onClick={onBack} style={{background:"rgba(99,255,180,0.08)",border:"1px solid rgba(99,255,180,0.2)",borderRadius:9,padding:"7px 13px",color:"#63ffb4",fontSize:13,cursor:"pointer",fontWeight:700,fontFamily:"'Syne',sans-serif"}}>← Voltar</button>
+          <h2 style={{color:"#fff",fontSize:18,fontWeight:900,flex:1,fontFamily:"'Syne',sans-serif"}}>📊 Histórico de Alunos</h2>
+          {historico.length>0&&<button onClick={limpar} style={{background:"rgba(255,99,99,0.08)",border:"1px solid rgba(255,99,99,0.25)",borderRadius:9,padding:"6px 12px",color:"#ff6363",fontSize:11,cursor:"pointer",fontWeight:700}}>🗑️ Limpar</button>}
+        </div>
+
+        {/* MODAL CONFIRMAÇÃO */}
+        {confirmando&&(
+          <div style={{position:"fixed",top:0,left:0,width:"100%",height:"100%",background:"rgba(0,0,0,0.75)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:999}}>
+            <div style={{background:"#111",border:"1px solid rgba(255,99,99,0.4)",borderRadius:16,padding:24,maxWidth:300,width:"90%",textAlign:"center"}}>
+              <div style={{fontSize:40,marginBottom:10}}>🗑️</div>
+              <p style={{color:"#fff",fontSize:15,fontWeight:700,marginBottom:8,fontFamily:"'Syne',sans-serif"}}>Apagar histórico?</p>
+              <p style={{color:"#666",fontSize:12,marginBottom:18}}>Esta ação não pode ser desfeita. Todos os registros serão apagados.</p>
+              <div style={{display:"flex",gap:10}}>
+                <button onClick={cancelarLimpar} style={{flex:1,padding:"10px",borderRadius:10,border:"1px solid rgba(255,255,255,0.1)",background:"transparent",color:"#666",fontSize:13,fontWeight:700,cursor:"pointer"}}>Cancelar</button>
+                <button onClick={confirmarLimpar} style={{flex:1,padding:"10px",borderRadius:10,border:"none",background:"#ff6363",color:"#fff",fontSize:13,fontWeight:800,cursor:"pointer"}}>Apagar tudo</button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {historico.length===0?(
+          <div style={{textAlign:"center",padding:"40px 20px",color:"#444"}}>
+            <div style={{fontSize:48,marginBottom:12}}>📭</div>
+            <p style={{fontSize:14,color:"#555"}}>Nenhuma sessão registrada ainda.</p>
+            <p style={{fontSize:12,marginTop:6,color:"#444"}}>Jogue uma partida para ver o histórico aqui!</p>
+          </div>
+        ):(
+          <>
+            {/* RANKING */}
+            <div style={{background:"rgba(99,255,180,0.04)",border:"1px solid rgba(99,255,180,0.15)",borderRadius:14,padding:14,marginBottom:14}}>
+              <p style={{color:"#63ffb4",fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:1,marginBottom:10,fontFamily:"'Syne',sans-serif"}}>🏆 Ranking de Pontuação</p>
+              {[...historico].sort((a,b)=>b.finalScore-a.finalScore).slice(0,10).map((s,i)=>{
+                const medal=i===0?"🥇":i===1?"🥈":i===2?"🥉":"";
+                const nota=((s.correctCount/s.TOTAL)*10).toFixed(1);
+                return(
+                  <div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 0",borderBottom:i<Math.min(historico.length,10)-1?"1px solid rgba(255,255,255,0.05)":"none"}}>
+                    <span style={{width:24,textAlign:"center",fontSize:14,fontFamily:"'Syne',sans-serif"}}>{medal||`${i+1}º`}</span>
+                    <div style={{flex:1}}>
+                      <div style={{color:"#e2e8f0",fontSize:13,fontWeight:700}}>{s.studentName}</div>
+                      <div style={{color:"#444",fontSize:10}}>{s.date} · Nível {s.levelName}</div>
+                    </div>
+                    <div style={{textAlign:"right"}}>
+                      <div style={{color:"#ffd663",fontSize:14,fontWeight:800,fontFamily:"'Syne',sans-serif"}}>{s.finalScore} pts</div>
+                      <div style={{color:"#555",fontSize:10}}>Nota {nota} · {s.correctCount}/{s.TOTAL} ✅</div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* SESSÕES */}
+            <p style={{color:"#63ffb4",fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:1,marginBottom:8,fontFamily:"'Syne',sans-serif"}}>📋 Sessões Recentes</p>
+            {[...historico].reverse().map((s,i)=>{
+              const nota=((s.correctCount/s.TOTAL)*10).toFixed(1);
+              const pct=Math.round((s.correctCount/s.TOTAL)*100);
+              return(
+                <div key={i} style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:13,padding:13,marginBottom:9}}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}>
+                    <div>
+                      <div style={{color:"#fff",fontSize:14,fontWeight:700}}>{s.studentName}</div>
+                      <div style={{color:"#444",fontSize:10}}>{s.date} · Nível {s.levelName}</div>
+                    </div>
+                    <div style={{textAlign:"right"}}>
+                      <div style={{color:"#ffd663",fontSize:16,fontWeight:900,fontFamily:"'Syne',sans-serif"}}>{s.finalScore} pts</div>
+                      <div style={{color:"#555",fontSize:10}}>Nota {nota}/10</div>
+                    </div>
+                  </div>
+                  <div style={{display:"flex",gap:6,marginBottom:8,flexWrap:"wrap"}}>
+                    <span style={{background:"rgba(99,255,180,0.1)",border:"1px solid rgba(99,255,180,0.25)",borderRadius:99,padding:"2px 10px",color:"#63ffb4",fontSize:11,fontWeight:700}}>{s.correctCount} acertos</span>
+                    <span style={{background:"rgba(255,99,99,0.1)",border:"1px solid rgba(255,99,99,0.2)",borderRadius:99,padding:"2px 10px",color:"#ff6363",fontSize:11,fontWeight:700}}>{s.wrongCount} erros</span>
+                    <span style={{background:"rgba(255,214,99,0.1)",border:"1px solid rgba(255,214,99,0.2)",borderRadius:99,padding:"2px 10px",color:"#ffd663",fontSize:11,fontWeight:700}}>{pct}%</span>
+                  </div>
+                  <div style={{display:"flex",flexWrap:"wrap",gap:4,marginBottom:8}}>
+                    {s.history.map((h,j)=>(
+                      <div key={j} style={{width:26,height:26,borderRadius:6,background:h.result==="correct"?"rgba(99,255,180,0.15)":"rgba(255,99,99,0.15)",border:`1px solid ${h.result==="correct"?"#63ffb4":"#ff6363"}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:11}}>
+                        {h.result==="correct"?"✅":"❌"}
+                      </div>
+                    ))}
+                  </div>
+                  <button onClick={()=>doPrint({...s,selOps:s.selOps||["+","-","×","÷"],selTypes:s.selTypes||["calc","problem"]})}
+                    style={{width:"100%",padding:"8px",borderRadius:9,border:"1px solid rgba(99,255,180,0.25)",background:"rgba(99,255,180,0.06)",color:"#63ffb4",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"'Syne',sans-serif"}}>
+                    🖨️ Imprimir Resultado desta Sessão
+                  </button>
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function doPrint({studentName,finalScore,correctCount,wrongCount,maxStreak,level,selOps,selTypes,history,TOTAL,date}){
+  date=date||new Date().toLocaleDateString("pt-BR",{day:"2-digit",month:"long",year:"numeric"});
+  const pct=Math.round((correctCount/TOTAL)*100);
+  const nota=(correctCount/TOTAL)*10;
+  const medal=nota>=9?"🏆 Excelente":nota>=7?"🥈 Muito Bom":nota>=5?"🥉 Bom":"💪 Em Desenvolvimento";
+  const opsUsed=selOps.map(s=>OPS.find(o=>o.symbol===s)?.label).join(", ");
+  const tipos=selTypes.map(t=>t==="calc"?"Cálculo Direto":"Problemas Contextualizados").join(" + ");
+  const rows=history.map((h,i)=>{
+    const opInfo=OPS.find(o=>o.symbol===h.op);
+    const qText=h.type==="problem"?`<em>${h.text}</em>`:`<span style="font-family:monospace;font-size:13px">(${h.a}) ${h.op} (${h.b})</span>`;
+    return`<tr style="background:${i%2===0?"#f8fafc":"#fff"}">
+      <td style="padding:7px 10px;text-align:center;font-weight:700">${i+1}</td>
+      <td style="padding:7px 10px"><span style="background:${opInfo.color}22;color:${opInfo.dark};padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700">${opInfo.emoji} ${opInfo.label}</span></td>
+      <td style="padding:7px 10px;font-size:12px">${qText}</td>
+      <td style="padding:7px 10px;text-align:center;font-family:monospace;font-weight:800;font-size:14px;color:${h.correct<0?"#dc2626":h.correct>0?"#16a34a":"#1e293b"}">${h.correct>0?"+"+h.correct:h.correct}</td>
+      <td style="padding:7px 10px;text-align:center;font-size:16px">${h.result==="correct"?"✅":"❌"}</td>
+    </tr>`;
+  }).join("");
+
+  const win=window.open("","_blank");
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>Resultado – Inteiro Ninja 7º Ano</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800;900&family=DM+Sans:wght@400;500;600&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;background:#fff;color:#1e293b;padding:36px;max-width:750px;margin:0 auto}
+.header{text-align:center;border-bottom:3px solid #10b981;padding-bottom:16px;margin-bottom:22px}
+.logo{font-size:42px;margin-bottom:5px}
+h1{font-size:24px;font-weight:900;color:#10b981;font-family:'Syne',sans-serif}
+.sub{color:#64748b;font-size:12px;margin-top:2px}
+.section{margin-bottom:20px}
+h3{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:#94a3b8;margin:0 0 8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.box{background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;padding:10px 14px}
+.box .lbl{font-size:9px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px}
+.box .val{font-size:18px;font-weight:800;color:#1e293b;margin-top:2px;font-family:'Syne',sans-serif}
+.big{display:flex;align-items:center;gap:20px;background:linear-gradient(135deg,#064e3b,#10b981);color:#fff;border-radius:14px;padding:20px 24px;margin-bottom:18px}
+.big .pts{font-size:52px;font-weight:900;line-height:1;font-family:'Syne',sans-serif}
+.big .medal{font-size:18px;font-weight:700;margin-bottom:4px}
+.big .sub2{font-size:11px;opacity:.8}
+.big .nota{font-size:13px;margin-top:6px;opacity:.9}
+.bncc{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:11px;padding:14px}
+.code{display:inline-block;background:#10b981;color:#fff;font-weight:800;font-size:12px;padding:3px 10px;border-radius:99px;margin-bottom:7px;font-family:'Syne',sans-serif}
+.bt{font-size:11px;color:#475569;line-height:1.6;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead tr{background:#10b981;color:#fff}
+th{padding:8px 10px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
+td{border-bottom:1px solid #e2e8f0;vertical-align:middle}
+.footer-p{border-top:2px solid #e2e8f0;padding-top:13px;margin-top:24px;text-align:center;font-size:11px;color:#94a3b8;line-height:1.8}
+.sname{font-size:20px;font-weight:800;font-family:'Syne',sans-serif}
+.signature{margin-top:30px;display:grid;grid-template-columns:1fr 1fr;gap:40px}
+.sign-box{text-align:center;border-top:1px solid #94a3b8;padding-top:8px;font-size:11px;color:#475569}
+.neg{color:#dc2626}.pos{color:#16a34a}
+@media print{body{padding:16px}}
+</style></head><body>
+<div class="header">
+  <div class="logo">⚡</div>
+  <h1>Inteiro Ninja – 7º Ano</h1>
+  <div class="sub">Relatório de Desempenho Individual · ${date}</div>
+</div>
+<div class="section"><h3>Identificação do Aluno(a)</h3>
+  <div class="box"><div class="lbl">Nome</div><div class="sname">${studentName}</div></div>
+</div>
+<div class="big">
+  <div class="pts">${finalScore}</div>
+  <div>
+    <div class="medal">${medal}</div>
+    <div class="sub2">pontos obtidos na sessão</div>
+    <div class="nota">Nota equivalente: ${nota.toFixed(1)} / 10,0</div>
+  </div>
+</div>
+<div class="section"><h3>Desempenho Detalhado</h3>
+  <div class="grid3">
+    <div class="box"><div class="lbl">Acertos</div><div class="val" style="color:#16a34a">${correctCount} ✅</div></div>
+    <div class="box"><div class="lbl">Erros</div><div class="val" style="color:#dc2626">${wrongCount} ❌</div></div>
+    <div class="box"><div class="lbl">Aproveitamento</div><div class="val" style="color:${pct>=70?"#16a34a":pct>=50?"#d97706":"#dc2626"}">${pct}%</div></div>
+  </div>
+  <div class="grid2" style="margin-top:8px">
+    <div class="box"><div class="lbl">Nível jogado</div><div class="val">${LEVELS[level].name}</div></div>
+    <div class="box"><div class="lbl">Sequência máxima</div><div class="val">${maxStreak} 🔥</div></div>
+    <div class="box"><div class="lbl">Operações praticadas</div><div class="val" style="font-size:11px">${opsUsed}</div></div>
+    <div class="box"><div class="lbl">Tipos de questão</div><div class="val" style="font-size:11px">${tipos}</div></div>
+  </div>
+</div>
+<div class="section"><h3>Histórico de Questões</h3>
+  <table><thead><tr>
+    <th style="width:36px">#</th><th style="width:130px">Operação</th>
+    <th>Questão</th><th style="width:80px;text-align:center">Resposta</th>
+    <th style="width:40px;text-align:center">Res.</th>
+  </tr></thead><tbody>${rows}</tbody></table>
+</div>
+<div class="section"><h3>Alinhamento BNCC</h3>
+  <div class="bncc">
+    <span class="code">${BNCC.codigo}</span>
+    <div class="bt"><strong>Unidade Temática:</strong> ${BNCC.unidade} · <strong>Ano:</strong> ${BNCC.ano}</div>
+    <div class="bt"><strong>Objeto de Conhecimento:</strong> ${BNCC.objeto}</div>
+    <div class="bt"><strong>Habilidade:</strong> ${BNCC.habilidade}</div>
+  </div>
+</div>
+<div class="signature">
+  <div class="sign-box">Assinatura do(a) Aluno(a)<br><strong>${studentName}</strong></div>
+  <div class="sign-box">Prof. Regente<br><strong>Isabelle</strong></div>
+</div>
+<div class="footer-p">
+  <strong>${CREDITS.nome}</strong><br>
+  ${CREDITS.curso} · ${CREDITS.disciplina}<br>
+  ${CREDITS.orientador} · ${CREDITS.regente}<br>
+  ${CREDITS.nivel} · BNCC: ${BNCC.codigo}
+</div>
+<script>window.onload=()=>window.print()<\/script>
+</body></html>`);
+  win.document.close();
+}
+
+// ── APP ────────────────────────────────────────────────────────
+function App(){
+  const[screen,setScreen]=useState("menu");
+  const[level,setLevel]=useState(0);
+  const[selOps,setSelOps]=useState(["+","-","×","÷"]);
+  const[selTypes,setSelTypes]=useState(["calc","problem"]);
+  const[question,setQuestion]=useState(null);
+  const[score,setScore]=useState(0);
+  const[livesLeft,setLivesLeft]=useState(3);
+  const[round,setRound]=useState(0);
+  const[timeLeft,setTimeLeft]=useState(35);
+  const[feedback,setFeedback]=useState(null);
+  const[answered,setAnswered]=useState(false);
+  const[streak,setStreak]=useState(0);
+  const[maxStreak,setMaxStreak]=useState(0);
+  const[bestScore,setBestScore]=useState(0);
+  const TOTAL=10;
+  const[studentName,setStudentName]=useState("");
+  const[correctCount,setCorrectCount]=useState(0);
+  const[wrongCount,setWrongCount]=useState(0);
+  const[finalScore,setFinalScore]=useState(0);
+  const[showBncc,setShowBncc]=useState(false);
+  const[history,setHistory]=useState([]);
+  const[shake,setShake]=useState(false);
+  const[sessionDate,setSessionDate]=useState("");
+
+  const pickQ=useCallback(()=>{
+    const op=selOps[ri(0,selOps.length-1)];
+    const typ=selTypes[ri(0,selTypes.length-1)];
+    return genQ(level,op,typ);
+  },[level,selOps,selTypes]);
+
+  useEffect(()=>{
+    if(screen!=="game"||answered)return;
+    if(timeLeft<=0){handleAnswer(null);return;}
+    const t=setTimeout(()=>setTimeLeft(v=>v-1),1000);
+    return()=>clearTimeout(t);
+  },[timeLeft,screen,answered]);
+
+  function startGame(){
+    if(!studentName.trim()||selOps.length===0||selTypes.length===0)return;
+    setScore(0);setLivesLeft(3);setRound(0);setStreak(0);setMaxStreak(0);
+    setCorrectCount(0);setWrongCount(0);setHistory([]);
+    const now=new Date().toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+    setSessionDate(now);
+    const q=pickQ();
+    setQuestion(q);setTimeLeft(LEVELS[level].timeLimit);
+    setFeedback(null);setAnswered(false);setScreen("game");
+  }
+
+  function handleAnswer(choice){
+    if(answered)return;
+    setAnswered(true);
+    const ok=choice!==null&&choice===question.correct;
+    let ns=score,nl=livesLeft,nst=streak,nms=maxStreak,nc=correctCount,nw=wrongCount;
+    if(ok){
+      nst++;if(nst>nms)nms=nst;
+      const bonus=nst>=3?Math.floor(LEVELS[level].points*0.5):0;
+      ns+=LEVELS[level].points+bonus;nc++;setFeedback("correct");
+    }else{
+      nst=0;nl--;nw++;setFeedback("wrong");setShake(true);setTimeout(()=>setShake(false),500);
+    }
+    setStreak(nst);setMaxStreak(nms);setScore(ns);setLivesLeft(nl);setCorrectCount(nc);setWrongCount(nw);
+    const newHist=[...history,{...question,result:ok?"correct":"wrong"}];
+    setHistory(newHist);
+    setTimeout(()=>{
+      const nr=round+1;
+      if(nr>=TOTAL||nl<=0){
+        setBestScore(b=>Math.max(b,ns));setFinalScore(ns);
+        const sessao={studentName,finalScore:ns,correctCount:nc,wrongCount:nw,maxStreak:nms,level,levelName:LEVELS[level].name,selOps,selTypes,history:newHist,TOTAL,date:sessionDate};
+        const hist=loadHistorico();hist.push(sessao);saveHistorico(hist);
+        setScreen("result");
+      }
+      else{setRound(nr);const q=pickQ();setQuestion(q);setTimeLeft(LEVELS[level].timeLimit);setFeedback(null);setAnswered(false);}
+    },1500);
+  }
+
+  function toggleOp(op){setSelOps(ops=>ops.includes(op)?(ops.length>1?ops.filter(o=>o!==op):ops):[...ops,op]);}
+  function toggleType(t){setSelTypes(ts=>ts.includes(t)?(ts.length>1?ts.filter(x=>x!==t):ts):[...ts,t]);}
+  function copyLink(){navigator.clipboard.writeText(window.location.href).then(()=>alert("✅ Link copiado! Compartilhe com seus alunos 😊"));}
+
+  if(screen==="historico") return <TelaHistorico onBack={()=>setScreen("menu")}/>;
+
+  const opInfo=question?OPS.find(o=>o.symbol===question.op):null;
+  const timerPct=question?(timeLeft/LEVELS[level].timeLimit)*100:100;
+  const timerCol=timerPct>50?"#63ffb4":timerPct>25?"#ffd663":"#ff6363";
+  const canStart=studentName.trim()&&selOps.length>0&&selTypes.length>0;
+
+  const S={
+    page:{minHeight:"100vh",background:"#0a0a0f",fontFamily:"'DM Sans',sans-serif",display:"flex",flexDirection:"column",alignItems:"center",padding:"16px",position:"relative",zIndex:1},
+    card:(c)=>({background:`linear-gradient(135deg,rgba(255,255,255,0.03),rgba(255,255,255,0.06))`,border:`1px solid rgba(255,255,255,0.08)`,borderRadius:16,padding:14,marginBottom:10,backdropFilter:"blur(10px)"}),
+    label:{color:"#555",fontSize:10,marginBottom:6,textTransform:"uppercase",letterSpacing:1.5,fontWeight:600},
+    sectionTitle:{color:"#63ffb4",fontSize:11,fontWeight:700,textTransform:"uppercase",letterSpacing:1.5,marginBottom:8,fontFamily:"'Syne',sans-serif"},
+  };
+
+  // ══ MENU ══════════════════════════════════════════════════
+  if(screen==="menu") return(
+    <div style={{...S.page,justifyContent:"center"}}>
+      <div style={{width:"100%",maxWidth:480,textAlign:"center"}} className="slide-up">
+
+        {/* VERSÍCULOS */}
+        <div style={{background:"linear-gradient(135deg,rgba(16,185,129,0.07),rgba(99,255,180,0.04))",border:"1px solid rgba(16,185,129,0.2)",borderRadius:14,padding:14,marginBottom:16,textAlign:"left"}}>
+          <p style={{color:"#63ffb4",fontSize:10,fontWeight:700,textTransform:"uppercase",letterSpacing:1.5,marginBottom:10,textAlign:"center",fontFamily:"'Syne',sans-serif"}}>✝️ Deus é tudo que nos temos</p>
+          <div style={{display:"flex",flexDirection:"column",gap:8}}>
+            {[
+              {ref:"Eclesiastes 9.10",txt:"\"Tudo o que você tiver de fazer, faça-o com toda a sua força; porque no além, para onde você vai, não há obra, nem projeto, nem conhecimento, nem sabedoria.\""},
+              {ref:"Colossenses 3.23",txt:"\"E tudo quanto fizerdes, fazei-o de todo o coração, como ao Senhor, e não aos homens.\""},
+              {ref:"Provérbios 9.10",txt:"\"O temor do SENHOR é o princípio da sabedoria, e o conhecimento do Santo é entendimento.\""},
+            ].map((v,i)=>(
+              <div key={i} style={{borderLeft:"2px solid rgba(99,255,180,0.35)",paddingLeft:10}}>
+                <p style={{color:"#9ca3af",fontSize:11,lineHeight:1.65,margin:"0 0 3px",fontStyle:"italic"}}>{v.txt}</p>
+                <p style={{color:"#63ffb4",fontSize:10,fontWeight:700,margin:0,fontFamily:"'Syne',sans-serif"}}>— {v.ref}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* TÍTULO */}
+        <div style={{marginBottom:18}}>
+          <div style={{fontSize:52,marginBottom:4,filter:"drop-shadow(0 0 20px rgba(99,255,180,0.4))"}}>⚡</div>
+          <h1 style={{fontSize:32,fontWeight:900,color:"#fff",margin:"0 0 2px",letterSpacing:-1,fontFamily:"'Syne',sans-serif"}}>
+            Inteiro <span style={{color:"#63ffb4",textShadow:"0 0 30px rgba(99,255,180,0.6)"}}>Ninja</span>
+          </h1>
+          <p style={{color:"#555",fontSize:12,margin:0}}>7º Ano · Operações com Números Inteiros</p>
+          {bestScore>0&&<p style={{color:"#ffd663",fontSize:11,marginTop:3}}>🏆 Recorde: {bestScore} pts</p>}
+        </div>
+
+        {/* COMPARTILHAR + HISTÓRICO */}
+        <div style={{display:"flex",gap:7,marginBottom:14}}>
+          <button onClick={copyLink} style={{flex:1,padding:"10px",borderRadius:12,border:"none",background:"linear-gradient(135deg,#064e3b,#10b981)",color:"#fff",fontSize:12,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:6,boxShadow:"0 4px 20px rgba(16,185,129,0.3)",fontFamily:"'Syne',sans-serif"}}>
+            🔗 Copiar Link
+          </button>
+          <button onClick={()=>setScreen("historico")} style={{flex:1,padding:"10px",borderRadius:12,border:"1px solid rgba(99,255,180,0.25)",background:"rgba(99,255,180,0.06)",color:"#63ffb4",fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"'Syne',sans-serif"}}>
+            📊 Histórico ({loadHistorico().length})
+          </button>
+        </div>
+
+        {/* DESCRIÇÃO */}
+        <div style={{...S.card(),textAlign:"left",marginBottom:12}}>
+          <p style={{...S.sectionTitle}}>📋 Sobre o Aplicativo</p>
+          <p style={{color:"#aaa",fontSize:12,lineHeight:1.75,margin:"0 0 10px"}}>
+            O <strong style={{color:"#fff"}}>Inteiro Ninja</strong> é um jogo educativo para o <strong style={{color:"#63ffb4"}}>7º Ano do Ensino Fundamental</strong>, focado nas <strong style={{color:"#63ffb4"}}>quatro operações com números inteiros</strong> — incluindo números negativos — com situações do cotidiano.
+          </p>
+          <div style={{borderTop:"1px solid rgba(255,255,255,0.06)",paddingTop:10,marginBottom:10}}>
+            <p style={{color:"#888",fontSize:11,fontWeight:600,marginBottom:5}}>🎯 Objetivo</p>
+            <p style={{color:"#666",fontSize:11,lineHeight:1.6,margin:0}}>Praticar adição, subtração, multiplicação e divisão com inteiros positivos e negativos, em cálculos diretos e situações-problema reais — alinhado à <strong style={{color:"#63ffb4"}}>BNCC EF07MA02</strong>.</p>
+          </div>
+          <div style={{borderTop:"1px solid rgba(255,255,255,0.06)",paddingTop:10,marginBottom:10}}>
+            <p style={{color:"#888",fontSize:11,fontWeight:600,marginBottom:5}}>🕹️ Como Jogar</p>
+            <div style={{display:"flex",flexDirection:"column",gap:5}}>
+              {[
+                {icon:"1️⃣",txt:"Digite seu nome, escolha o nível e as operações"},
+                {icon:"2️⃣",txt:"Resolva a questão antes do tempo acabar"},
+                {icon:"3️⃣",txt:"Atenção aos números negativos! O sinal importa 🔴"},
+                {icon:"4️⃣",txt:"Ao final, imprima o resultado completo com histórico"},
+              ].map((it,i)=>(
+                <div key={i} style={{display:"flex",alignItems:"flex-start",gap:7}}>
+                  <span style={{fontSize:12}}>{it.icon}</span>
+                  <span style={{color:"#666",fontSize:11,lineHeight:1.5}}>{it.txt}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{borderTop:"1px solid rgba(255,255,255,0.06)",paddingTop:10}}>
+            <p style={{color:"#888",fontSize:11,fontWeight:600,marginBottom:5}}>📌 Dica BNCC</p>
+            <div style={{display:"flex",gap:6}}>
+              <div style={{flex:1,background:"rgba(99,255,180,0.05)",border:"1px solid rgba(99,255,180,0.15)",borderRadius:9,padding:"8px 10px"}}>
+                <div style={{fontSize:14,marginBottom:2}}>🔢</div>
+                <div style={{color:"#63ffb4",fontSize:10,fontWeight:700}}>Cálculo Direto</div>
+                <div style={{color:"#444",fontSize:9,marginTop:1}}>Ex: (−5) + (+8)</div>
+              </div>
+              <div style={{flex:1,background:"rgba(99,180,255,0.05)",border:"1px solid rgba(99,180,255,0.15)",borderRadius:9,padding:"8px 10px"}}>
+                <div style={{fontSize:14,marginBottom:2}}>📖</div>
+                <div style={{color:"#63b8ff",fontSize:10,fontWeight:700}}>Problemas</div>
+                <div style={{color:"#444",fontSize:9,marginTop:1}}>Contexto real</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* BNCC */}
+        <button onClick={()=>setShowBncc(v=>!v)} style={{background:"rgba(16,185,129,0.1)",border:"1px solid rgba(16,185,129,0.25)",borderRadius:99,padding:"4px 14px",color:"#63ffb4",fontSize:11,fontWeight:700,cursor:"pointer",marginBottom:10}}>
+          📚 BNCC {BNCC.codigo} {showBncc?"▲":"▼"}
+        </button>
+        {showBncc&&(
+          <div style={{background:"rgba(16,185,129,0.05)",border:"1px solid rgba(16,185,129,0.15)",borderRadius:12,padding:12,marginBottom:11,textAlign:"left"}}>
+            <p style={{color:"#63ffb4",fontSize:10,fontWeight:700,marginBottom:4,textTransform:"uppercase",letterSpacing:1}}>{BNCC.campo} · {BNCC.ano}</p>
+            <p style={{color:"#666",fontSize:11,lineHeight:1.6,margin:"0 0 4px"}}><strong style={{color:"#aaa"}}>Habilidade:</strong> {BNCC.habilidade}</p>
+            <p style={{color:"#666",fontSize:11,margin:0}}><strong style={{color:"#aaa"}}>Objeto:</strong> {BNCC.objeto}</p>
+          </div>
+        )}
+
+        {/* NOME */}
+        <div style={S.card()}>
+          <p style={S.label}>Nome do Aluno(a)</p>
+          <input type="text" placeholder="Digite seu nome completo..." value={studentName} onChange={e=>setStudentName(e.target.value)}
+            style={{width:"100%",padding:"10px 12px",borderRadius:8,border:"1px solid rgba(255,255,255,0.1)",background:"rgba(255,255,255,0.05)",color:"#fff",fontSize:13,outline:"none",boxSizing:"border-box",fontFamily:"'DM Sans',sans-serif"}}/>
+        </div>
+
+        {/* NÍVEL */}
+        <div style={S.card()}>
+          <p style={S.label}>Nível de Dificuldade</p>
+          <div style={{display:"flex",gap:6}}>
+            {LEVELS.map((l,i)=>(
+              <button key={i} onClick={()=>setLevel(i)} style={{flex:1,padding:"8px 3px",borderRadius:9,border:level===i?"2px solid #63ffb4":"2px solid transparent",background:level===i?"rgba(99,255,180,0.1)":"rgba(255,255,255,0.03)",color:level===i?"#63ffb4":"#555",cursor:"pointer",fontWeight:700,fontSize:11,transition:"all 0.2s",fontFamily:"'Syne',sans-serif"}}>
+                {l.name}<div style={{fontSize:8,marginTop:1,opacity:.7,fontFamily:"'DM Sans',sans-serif"}}>{l.label}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* OPERAÇÕES */}
+        <div style={S.card()}>
+          <p style={S.label}>Operações com Inteiros</p>
+          <div style={{display:"flex",gap:6}}>
+            {OPS.map(op=>(
+              <button key={op.symbol} onClick={()=>toggleOp(op.symbol)} style={{flex:1,padding:"9px 2px",borderRadius:9,border:selOps.includes(op.symbol)?`2px solid ${op.color}`:"2px solid transparent",background:selOps.includes(op.symbol)?`${op.color}12`:"rgba(255,255,255,0.03)",color:selOps.includes(op.symbol)?op.color:"#555",cursor:"pointer",fontWeight:700,fontSize:16,transition:"all 0.2s",boxShadow:selOps.includes(op.symbol)?`0 0 12px ${op.color}30`:"none"}}>
+                {op.emoji}<div style={{fontSize:8,marginTop:1,fontFamily:"'DM Sans',sans-serif"}}>{op.label}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* TIPO */}
+        <div style={S.card()}>
+          <p style={S.label}>Tipo de Questão</p>
+          <div style={{display:"flex",gap:6}}>
+            {[{id:"calc",label:"🔢 Cálculo",desc:"Operação direta"},{id:"problem",label:"📖 Problemas",desc:"Contexto real"}].map(t=>(
+              <button key={t.id} onClick={()=>toggleType(t.id)} style={{flex:1,padding:"9px 6px",borderRadius:9,border:selTypes.includes(t.id)?"2px solid #63ffb4":"2px solid transparent",background:selTypes.includes(t.id)?"rgba(99,255,180,0.1)":"rgba(255,255,255,0.03)",color:selTypes.includes(t.id)?"#63ffb4":"#555",cursor:"pointer",fontWeight:700,fontSize:12,transition:"all 0.2s"}}>
+                {t.label}<div style={{fontSize:8,marginTop:1,opacity:.7,fontFamily:"'DM Sans',sans-serif"}}>{t.desc}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button onClick={startGame} disabled={!canStart} style={{width:"100%",padding:"13px",borderRadius:12,border:"none",background:canStart?"linear-gradient(135deg,#064e3b,#10b981,#63ffb4)":"rgba(16,185,129,0.15)",color:canStart?"#fff":"#333",fontSize:15,fontWeight:900,cursor:canStart?"pointer":"not-allowed",boxShadow:canStart?"0 8px 28px rgba(16,185,129,0.4)":"none",fontFamily:"'Syne',sans-serif",letterSpacing:0.5,transition:"all 0.3s"}}>
+          ⚡ Começar Jogo
+        </button>
+        {!studentName.trim()&&<p style={{color:"#ef4444",fontSize:10,marginTop:5}}>⚠️ Digite seu nome para começar</p>}
+        <p style={{color:"#333",fontSize:10,marginTop:5}}>{TOTAL} rodadas · {LEVELS[level].timeLimit}s por questão</p>
+      </div>
+      <Footer/>
+    </div>
+  );
+
+  // ══ RESULTADO ═════════════════════════════════════════════
+  if(screen==="result"){
+    const pct=Math.round((correctCount/TOTAL)*100);
+    const nota=(correctCount/TOTAL)*10;
+    const medal=nota>=9?"🏆 Excelente!":nota>=7?"🥈 Muito Bom!":nota>=5?"🥉 Bom trabalho!":"💪 Continue tentando!";
+    const icon=nota>=9?"🏆":nota>=7?"🥈":nota>=5?"🥉":"💪";
+    return(
+      <div style={{...S.page,justifyContent:"center"}}>
+        <div style={{width:"100%",maxWidth:460}} className="slide-up">
+          <div style={{textAlign:"center",marginBottom:14}}>
+            <div style={{fontSize:46,marginBottom:4,filter:"drop-shadow(0 0 20px rgba(99,255,180,0.5))"}}>{icon}</div>
+            <h2 style={{color:"#fff",fontSize:22,fontWeight:900,margin:"0 0 3px",fontFamily:"'Syne',sans-serif"}}>{medal}</h2>
+            <p style={{color:"#63ffb4",fontSize:13,fontWeight:700}}>👤 {studentName}</p>
+            <p style={{color:"#444",fontSize:11}}>Nível {LEVELS[level].name} · BNCC {BNCC.codigo}</p>
+          </div>
+
+          {/* Nota */}
+          <div style={{background:"linear-gradient(135deg,#064e3b,#10b981)",borderRadius:16,padding:"14px 20px",marginBottom:12,display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+            <div>
+              <div style={{color:"rgba(255,255,255,0.6)",fontSize:9,textTransform:"uppercase",letterSpacing:1}}>Nota</div>
+              <div style={{color:"#fff",fontSize:38,fontWeight:900,lineHeight:1,fontFamily:"'Syne',sans-serif"}}>{nota.toFixed(1)}</div>
+              <div style={{color:"rgba(255,255,255,0.6)",fontSize:9}}>/10,0</div>
+            </div>
+            <div style={{textAlign:"right"}}>
+              <div style={{color:"rgba(255,255,255,0.6)",fontSize:9,textTransform:"uppercase",letterSpacing:1}}>Pontuação</div>
+              <div style={{color:"#ffd663",fontSize:26,fontWeight:900,fontFamily:"'Syne',sans-serif"}}>{finalScore} pts</div>
+              <div style={{color:"rgba(255,255,255,0.6)",fontSize:9}}>Aproveitamento: {pct}%</div>
+            </div>
+          </div>
+
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,marginBottom:12}}>
+            {[
+              {label:"Acertos",value:correctCount+" ✅",color:"#63ffb4"},
+              {label:"Erros",value:wrongCount+" ❌",color:"#ff6363"},
+              {label:"Sequência máx.",value:maxStreak+" 🔥",color:"#ffd663"},
+              {label:"Recorde",value:bestScore+" pts",color:"#63b8ff"},
+            ].map((s,i)=>(
+              <div key={i} style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:10,padding:11}}>
+                <div style={{color:"#444",fontSize:9,textTransform:"uppercase",letterSpacing:1}}>{s.label}</div>
+                <div style={{color:s.color,fontSize:17,fontWeight:800,marginTop:2,fontFamily:"'Syne',sans-serif"}}>{s.value}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Histórico */}
+          <div style={{background:"rgba(255,255,255,0.03)",border:"1px solid rgba(255,255,255,0.07)",borderRadius:14,padding:12,marginBottom:12}}>
+            <p style={{color:"#555",fontSize:9,textTransform:"uppercase",letterSpacing:1.5,marginBottom:8}}>Questões respondidas</p>
+            <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+              {history.map((h,i)=>(
+                <div key={i} style={{width:30,height:30,borderRadius:7,background:h.result==="correct"?"rgba(99,255,180,0.15)":"rgba(255,99,99,0.15)",border:`1px solid ${h.result==="correct"?"#63ffb4":"#ff6363"}`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:12}}>
+                  {h.result==="correct"?"✅":"❌"}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* BNCC */}
+          <div style={{background:"rgba(16,185,129,0.06)",border:"1px solid rgba(16,185,129,0.2)",borderRadius:12,padding:11,marginBottom:12}}>
+            <div style={{display:"flex",alignItems:"center",gap:6,marginBottom:4}}>
+              <span style={{background:"#10b981",color:"#fff",fontWeight:800,fontSize:10,padding:"2px 8px",borderRadius:99,fontFamily:"'Syne',sans-serif"}}>{BNCC.codigo}</span>
+              <span style={{color:"#63ffb4",fontSize:10,fontWeight:600}}>{BNCC.campo} · {BNCC.ano}</span>
+            </div>
+            <p style={{color:"#555",fontSize:10,lineHeight:1.5,margin:0}}>{BNCC.habilidade}</p>
+          </div>
+
+          <p style={{color:"#63ffb4",fontSize:11,marginTop:3,textAlign:"center"}}>💾 Sessão salva no histórico!</p>
+          <p style={{color:"#444",fontSize:10,textAlign:"center",marginBottom:12}}>{sessionDate}</p>
+
+          <div style={{display:"flex",gap:7,marginBottom:7}}>
+            <button onClick={startGame} style={{flex:1,padding:11,borderRadius:11,border:"none",background:"linear-gradient(135deg,#064e3b,#10b981)",color:"#fff",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'Syne',sans-serif"}}>🔄 Jogar Novamente</button>
+            <button onClick={()=>setScreen("menu")} style={{flex:1,padding:11,borderRadius:11,border:"1px solid rgba(255,255,255,0.08)",background:"transparent",color:"#555",fontSize:12,fontWeight:700,cursor:"pointer"}}>🏠 Menu</button>
+          </div>
+          <div style={{display:"flex",gap:7}}>
+            <button onClick={()=>doPrint({studentName,finalScore,correctCount,wrongCount,maxStreak,level,selOps,selTypes,history,TOTAL,date:sessionDate})}
+              style={{flex:2,padding:11,borderRadius:11,border:"1px solid rgba(99,255,180,0.3)",background:"rgba(99,255,180,0.08)",color:"#63ffb4",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'Syne',sans-serif"}}>
+              🖨️ Imprimir Resultado
+            </button>
+            <button onClick={()=>setScreen("historico")} style={{flex:1,padding:11,borderRadius:11,border:"1px solid rgba(255,214,99,0.3)",background:"rgba(255,214,99,0.08)",color:"#ffd663",fontSize:12,fontWeight:800,cursor:"pointer",fontFamily:"'Syne',sans-serif"}}>
+              📊 Histórico
+            </button>
+          </div>
+        </div>
+        <Footer/>
+      </div>
+    );
+  }
+
+  // ══ JOGO ══════════════════════════════════════════════════
+  return(
+    <div style={{...S.page,paddingTop:10}}>
+      {/* HUD */}
+      <div style={{width:"100%",maxWidth:480,display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:7}}>
+        <div style={{display:"flex",gap:2}}>
+          {[...Array(3)].map((_,i)=><span key={i} style={{fontSize:18,opacity:i<livesLeft?1:0.2,filter:i<livesLeft?"drop-shadow(0 0 6px rgba(255,99,99,0.6))":"none"}}>❤️</span>)}
+        </div>
+        <div style={{textAlign:"center"}}>
+          <div style={{color:"#63ffb4",fontSize:9,fontWeight:600,fontFamily:"'Syne',sans-serif"}}>👤 {studentName}</div>
+          <div style={{color:"#ffd663",fontSize:17,fontWeight:900,lineHeight:1,fontFamily:"'Syne',sans-serif",textShadow:"0 0 20px rgba(255,214,99,0.5)"}}>{score} pts</div>
+        </div>
+        <div style={{textAlign:"right"}}>
+          <div style={{color:"#555",fontSize:11,fontWeight:700,fontFamily:"'Syne',sans-serif"}}>{round+1}/{TOTAL}</div>
+          <div style={{color:"#333",fontSize:9}}>rodada</div>
+        </div>
+      </div>
+
+      {/* Timer */}
+      <div style={{width:"100%",maxWidth:480,height:4,background:"rgba(255,255,255,0.05)",borderRadius:99,marginBottom:8,overflow:"hidden"}}>
+        <div style={{height:"100%",width:`${timerPct}%`,background:timerCol,borderRadius:99,transition:"width 1s linear",boxShadow:`0 0 8px ${timerCol}80`}}/>
+      </div>
+
+      {streak>=2&&(
+        <div style={{background:"rgba(255,214,99,0.08)",border:"1px solid rgba(255,214,99,0.2)",borderRadius:99,padding:"3px 12px",color:"#ffd663",fontSize:11,fontWeight:700,marginBottom:7,fontFamily:"'Syne',sans-serif"}}>
+          🔥 Sequência: {streak}x {streak>=3?`· +${Math.floor(LEVELS[level].points*0.5)} bônus!`:""}
+        </div>
+      )}
+
+      {question&&(
+        <div style={{width:"100%",maxWidth:480,flex:1,display:"flex",flexDirection:"column"}}>
+          {/* Badges */}
+          <div style={{display:"flex",alignItems:"center",gap:5,marginBottom:6}}>
+            <div style={{display:"inline-flex",alignItems:"center",gap:4,background:`${opInfo.color}12`,border:`1px solid ${opInfo.color}30`,borderRadius:99,padding:"2px 10px"}}>
+              <span style={{fontSize:10}}>{opInfo.emoji}</span>
+              <span style={{color:opInfo.color,fontSize:10,fontWeight:700,fontFamily:"'Syne',sans-serif"}}>{opInfo.label}</span>
+            </div>
+            {question.type==="problem"&&(
+              <div style={{display:"inline-flex",alignItems:"center",gap:3,background:"rgba(99,180,255,0.08)",border:"1px solid rgba(99,180,255,0.2)",borderRadius:99,padding:"2px 8px"}}>
+                <span style={{fontSize:9}}>📖</span>
+                <span style={{color:"#63b8ff",fontSize:9,fontWeight:700}}>Problema</span>
+              </div>
+            )}
+            <div style={{marginLeft:"auto",color:timerCol,fontSize:13,fontWeight:800,fontFamily:"'Syne',sans-serif",textShadow:`0 0 10px ${timerCol}80`}}>⏱ {timeLeft}s</div>
+          </div>
+
+          {/* Card questão */}
+          <div className={shake?"shake":""} style={{background:"rgba(255,255,255,0.04)",border:feedback==="correct"?`2px solid #63ffb4`:feedback==="wrong"?`2px solid #ff6363`:`1px solid rgba(255,255,255,0.08)`,borderRadius:20,padding:"18px 15px",marginBottom:10,textAlign:"center",transition:"border-color 0.3s",flex:1,display:"flex",flexDirection:"column",justifyContent:"center",boxShadow:feedback==="correct"?"0 0 30px rgba(99,255,180,0.2)":feedback==="wrong"?"0 0 30px rgba(255,99,99,0.2)":"none"}}>
+            {question.type==="problem"?(
+              <div>
+                <div style={{fontSize:34,marginBottom:10,filter:`drop-shadow(0 0 10px ${opInfo.color}50)`}}>{question.emoji}</div>
+                <p style={{color:"#ccc",fontSize:13,lineHeight:1.75,margin:"0 0 10px",textAlign:"left"}}>{question.text}</p>
+                <p style={{color:"#444",fontSize:11}}>Qual é o resultado?</p>
+              </div>
+            ):(
+              <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:10,flexWrap:"wrap"}}>
+                <span style={{background:"rgba(255,255,255,0.06)",borderRadius:12,padding:"10px 16px",fontSize:28,fontWeight:900,fontFamily:"'Syne',sans-serif",color:question.a<0?"#ff8080":"#80ffb4",textShadow:question.a<0?"0 0 20px rgba(255,99,99,0.4)":"0 0 20px rgba(99,255,180,0.4)"}}>
+                  {question.a>0?"(+"+question.a+")":"("+question.a+")"}
+                </span>
+                <span style={{fontSize:26,fontWeight:900,color:opInfo.color,fontFamily:"'Syne',sans-serif",textShadow:`0 0 15px ${opInfo.color}60`}}>{question.op}</span>
+                <span style={{background:"rgba(255,255,255,0.06)",borderRadius:12,padding:"10px 16px",fontSize:28,fontWeight:900,fontFamily:"'Syne',sans-serif",color:question.b<0?"#ff8080":"#80ffb4",textShadow:question.b<0?"0 0 20px rgba(255,99,99,0.4)":"0 0 20px rgba(99,255,180,0.4)"}}>
+                  {question.b>0?"(+"+question.b+")":"("+question.b+")"}
+                </span>
+                <span style={{fontSize:24,color:"#333"}}>= ?</span>
+              </div>
+            )}
+            {feedback&&(
+              <div style={{marginTop:10,fontSize:12,fontWeight:700,color:feedback==="correct"?"#63ffb4":"#ff6363",display:"flex",alignItems:"center",justifyContent:"center",gap:5,fontFamily:"'Syne',sans-serif"}}>
+                {feedback==="correct"?"✅ Correto! Muito bem!":(
+                  <span>❌ Resposta: <strong style={{color:question.correct<0?"#ff8080":"#80ffb4"}}>{question.correct>0?"+"+question.correct:question.correct}</strong></span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Alternativas */}
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:7,marginBottom:5}}>
+            {question.choices.map((c,i)=>{
+              const isC=c===question.correct;
+              let bg="rgba(255,255,255,0.04)",border="1px solid rgba(255,255,255,0.08)";
+              if(answered&&isC){bg="rgba(99,255,180,0.15)";border="2px solid #63ffb4";}
+              if(answered&&!isC){bg="rgba(255,99,99,0.06)";border="1px solid rgba(255,99,99,0.15)";}
+              return(
+                <button key={i} onClick={()=>handleAnswer(c)} disabled={answered}
+                  style={{padding:"16px 8px",borderRadius:13,border,background:bg,
+                    color:answered&&isC?"#63ffb4":c<0?"#ff8080":c>0?"#80ffb4":"#fff",
+                    fontSize:18,fontWeight:900,cursor:answered?"default":"pointer",
+                    transition:"all 0.2s",fontFamily:"'Syne',sans-serif",
+                    boxShadow:answered&&isC?"0 0 20px rgba(99,255,180,0.3)":"none",
+                    textShadow:c<0?"0 0 10px rgba(255,99,99,0.3)":c>0?"0 0 10px rgba(99,255,180,0.3)":"none"}}>
+                  {c>0?"+"+c:c}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <Footer/>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
